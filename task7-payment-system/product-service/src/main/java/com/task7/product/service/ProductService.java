@@ -4,6 +4,7 @@ import com.task7.product.dto.ProductResponseDto;
 import com.task7.product.entity.Product;
 import com.task7.product.exception.InsufficientBalanceException;
 import com.task7.product.exception.ResourceNotFoundException;
+import com.task7.product.mapper.ProductMapper;
 import com.task7.product.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -11,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -19,22 +19,25 @@ import java.util.stream.Collectors;
 public class ProductService {
 
     private final ProductRepository productRepository;
+    private final ProductMapper productMapper;
 
     public List<ProductResponseDto> getProductsByUserId(Long userId) {
         List<Product> products = productRepository.findByUserIdAndIsActiveTrue(userId);
-        return products.stream().map(this::toResponseDto).collect(Collectors.toList());
+        return products.stream()
+                .map(productMapper::toResponseDto)
+                .toList();
     }
 
     public ProductResponseDto getProductById(Long productId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + productId));
-        return toResponseDto(product);
+        return productMapper.toResponseDto(product);
     }
 
     public ProductResponseDto getProductByAccountNumber(String accountNumber) {
         Product product = productRepository.findByAccountNumber(accountNumber)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + accountNumber));
-        return toResponseDto(product);
+        return productMapper.toResponseDto(product);
     }
 
     public boolean hasSufficientBalance(Long productId, BigDecimal amount) {
@@ -65,7 +68,7 @@ public class ProductService {
 
         product.setBalance(product.getBalance().subtract(amount));
         Product saved = productRepository.save(product);
-        return toResponseDto(saved);
+        return productMapper.toResponseDto(saved);
     }
 
     @Transactional
@@ -79,19 +82,6 @@ public class ProductService {
 
         product.setBalance(product.getBalance().add(amount));
         Product saved = productRepository.save(product);
-        return toResponseDto(saved);
-    }
-
-    private ProductResponseDto toResponseDto(Product product) {
-        return ProductResponseDto.builder()
-                .id(product.getId())
-                .accountNumber(product.getAccountNumber())
-                .balance(product.getBalance())
-                .type(product.getType().name())
-                .typeDescription(product.getType().getDescription())
-                .userId(product.getUser().getId())
-                .username(product.getUser().getUsername())
-                .isActive(product.getIsActive())
-                .build();
+        return productMapper.toResponseDto(saved);
     }
 }
